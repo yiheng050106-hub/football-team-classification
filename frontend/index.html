@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PitchLab · 足球球队分类实验室</title><link rel="stylesheet" href="/assets/style.css"><link rel="icon" href="data:,"></head>
+<body><div id="app" v-cloak>
+<header><div class="wrap bar"><div class="brand"><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#a2ef77"/><g fill="none" stroke="#113730" stroke-width="2"><rect x="8" y="6" width="24" height="28" rx="2"/><path d="M8 20h24M15 6v5h10V6M15 34v-5h10v5"/><circle cx="20" cy="20" r="5"/></g></svg>PitchLab</div>
+<nav><button v-for="(t,i) in tabs" @click="change(i)" :class="{active:tab===i}">{{t}}</button></nav><a href="/docs" target="_blank">API 文档 ↗</a></div></header>
+<main class="wrap" v-if="ready">
+<div class="heading"><div><small>TEAMTRACK　 /　 SOCCER SIDE</small><h1>{{titles[tab]}}</h1></div><div class="sub">{{['YOLOv8n · ByteTrack · MobileNetV3-Small','同一批测试图 · 按片段划分','10 秒事件窗口 · 低置信度阈值 0.80'][tab]}}</div></div>
+<section class="stats"><article v-for="s in stats"><span>{{s[0]}}</span><strong>{{s[1]}}</strong><em>{{s[2]}}</em></article></section>
+<section v-show="tab===0" class="grid">
+<article class="panel"><div class="row"><h2>历史视频回放</h2><select v-model="overlay" @change="draw"><option value="team">改进 MobileNetV3</option><option value="hsv">HSV 颜色规则</option><option value="none">隐藏标记</option></select></div>
+<div class="screen"><video ref="video" playsinline muted controls preload="auto" src="/api/replay.mp4" @timeupdate="draw" @seeked="draw" @loadeddata="draw" @play="animate"></video><canvas ref="canvas" width="1280" height="720"></canvas></div>
+<div class="caption"><span><i></i>A 队 · 白衣为主　 <i class="blue"></i>B 队 · 蓝衣为主</span><span>画面内 {{visible}} 个跟踪目标</span></div>
+<p>自动检测画面采用固定局部视野。切换分类方法可查看同一轨迹的预测差异。裁判或场边人员也可能被检测为球员。</p>
+</article>
+<aside><article class="panel"><div class="row"><h2>单图识别</h2><span class="badge">本机推理</span></div>
+<p>上传本场球员上半身裁剪图，或点击下方测试样本。图片仅用于本次推理。</p>
+<div class="upload"><img v-if="preview" :src="preview" alt="待识别球员"><span v-else>PNG / JPG / WebP</span>
+<label>选择图片<input type="file" accept="image/jpeg,image/png,image/webp" @change="upload"></label></div>
+<div class="examples"><button v-for="a in cases.corrected.slice(0,5)" @click="sample(a.id)" title="用此样本推理"><img :src="'/api/crop/'+a.id" alt="测试样本"></button></div>
+<div v-if="prediction" class="result"><b>改进模型　{{team(prediction.team)}} · {{pct(prediction.confidence)}}</b><span>HSV 预测　{{team(prediction.hsv)}}</span></div><p v-else>{{status||'示例选自 HSV 误判、改进模型判对的测试图。'}}</p>
+</article><article class="panel note"><h2>如何解读结果</h2><p>模型只区分本场两队，门将也计入所属球队。不同比赛需重新标注、校准或训练。视频检测框与离线测试标注框分开统计。</p></article></aside>
+</section>
+<section v-show="tab===1"><article class="panel">
+<div class="row"><h2>六组分类实验</h2><select v-model="scene" @change="charts"><option v-for="(v,k) in scenes" :value="k">{{v}}</option></select></div>
+<div class="chart" ref="compare"></div><div class="scroll"><table><thead><tr><th>方法</th><th>样本</th><th>准确率</th><th>Macro-F1</th><th>A 队召回</th><th>B 队召回</th><th>单图耗时</th></tr></thead><tbody>
+<tr v-for="(n,k) in names" :class="{best:k==='spatial'}"><td>{{n}}</td><td>{{score(k).n}}</td><td>{{pct(score(k).accuracy)}}</td><td>{{score(k).macro_f1.toFixed(4)}}</td><td>{{pct(score(k).recall[0])}}</td><td>{{pct(score(k).recall[1])}}</td><td>{{metrics.models[k].latency_ms.toFixed(2)}} ms</td></tr></tbody></table></div>
+<p>{{notes[scene]}}　耗时为原图单张推理中位数，包含预处理。{{metrics.device}} · {{metrics.source}}</p></article>
+<div class="grid lower"><article class="panel"><div class="row"><h2>样本复核</h2><select v-model="caseType"><option value="miss">改进模型误判</option><option value="corrected">改进模型纠正</option><option value="crowded">球员框重叠</option></select></div>
+<div class="gallery"><div v-for="c in cases[caseType]"><img :src="'/api/crop/'+c.id" alt="球员上半身"><span>真值 {{team(c.truth)}}</span><b>预测 {{team(c.pred)}}</b></div></div></article>
+<article class="panel"><h2>改进模型混淆矩阵</h2><p>行表示真值，列表示预测。</p><div class="matrix"><template v-for="(r,i) in score('spatial').cm"><div v-for="(v,j) in r" :class="{right:i===j}">{{team(i)}} → {{team(j)}}<strong>{{v}}</strong></div></template></div></article></div></section>
+<section v-show="tab===2"><div class="grid"><article class="panel"><div class="row"><h2>历史分类事件</h2><button class="plain" @click="refresh">刷新统计 ↻</button></div>
+<p>{{windows.source}} · 每根柱表示 10 秒内的分类观测数，同一球员会多次出现。</p><div class="chart" ref="windowChart"></div>
+<div class="scroll"><table><thead><tr><th>片段起点</th><th>窗口</th><th>A 队</th><th>B 队</th><th>低置信占比</th></tr></thead><tbody><tr v-for="v in groups"><td>{{v.clip}} s</td><td>{{v.t}}–{{v.t+10}} s</td><td>{{v.a}}</td><td>{{v.b}}</td><td>{{pct(v.low/(v.a+v.b))}}</td></tr></tbody></table></div></article>
+<article class="panel"><h2>批处理结果</h2><p>{{batch.source}}</p><div class="split" v-for="(n,k) in {train:'训练集',val:'验证集',test:'测试集'}"><b>{{n}}　{{quality.split[k].toLocaleString()}}</b><div class="line"><div :style="{width:100*count(k,0)/quality.split[k]+'%'}"></div></div><p>A 队 {{count(k,0)}}　·　B 队 {{count(k,1)}}</p></div>
+<p>每 10 帧抽取一次，排除 {{quality.invalid}} 个不合格目标框。以片段、帧号、球队和球员编号确定一条观测，再按图像哈希去重。</p></article></div></section>
+<footer>PitchLab　/　足球球队分类实验室　 ·　历史视频回放　 ·　仅限本机</footer></main><div class="wrap loading" v-else>{{error||'正在读取实验结果…'}}</div>
+</div><script src="/assets/vue.js"></script><script src="/assets/charts.js"></script><script src="/assets/app.js"></script></body></html>
