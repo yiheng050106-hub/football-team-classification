@@ -1,4 +1,22 @@
 name: pitchlab
+
+x-hdfs-environment: &hdfs-environment
+  HADOOP_HOME: /opt/hadoop
+  PATH: /opt/hadoop/bin:/opt/hadoop/sbin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+  HADOOP_CONF_DIR: /tmp/football-conf
+
+x-spark-worker: &spark-worker
+  image: apache/spark:3.5.5-python3
+  user: root
+  entrypoint: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker"]
+  depends_on: [spark]
+  environment:
+    SPARK_WORKER_CORES: 1
+    SPARK_WORKER_MEMORY: 1024m
+    SPARK_DAEMON_MEMORY: 256m
+  volumes:
+    - ./data/run:/out
+
 services:
   db:
     image: mysql:8.0.46
@@ -35,21 +53,41 @@ services:
     image: apache/hadoop:3.4.1
     hostname: hdfs
     user: root
-    environment:
-      HADOOP_HOME: /opt/hadoop
-      PATH: /opt/hadoop/bin:/opt/hadoop/sbin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-      HADOOP_CONF_DIR: /tmp/football-conf
-    entrypoint: ["/bin/bash","/jobs/hdfs.sh"]
+    environment: *hdfs-environment
+    entrypoint: ["/bin/bash","/jobs/hdfs.sh","namenode"]
     volumes:
       - dfs:/dfs
       - ./spark:/jobs:ro
       - ./data/run:/out
       - ./data/raw:/raw:ro
     ports: ["127.0.0.1:19870:9870"]
+  hdfs-data-1:
+    image: apache/hadoop:3.4.1
+    hostname: hdfs-data-1
+    user: root
+    environment: *hdfs-environment
+    entrypoint: ["/bin/bash","/jobs/hdfs.sh","datanode"]
+    depends_on: [hdfs]
+    volumes:
+      - dfs-data-1:/dfs
+      - dfs:/legacy:ro
+      - ./spark:/jobs:ro
+  hdfs-data-2:
+    image: apache/hadoop:3.4.1
+    hostname: hdfs-data-2
+    user: root
+    environment: *hdfs-environment
+    entrypoint: ["/bin/bash","/jobs/hdfs.sh","datanode"]
+    depends_on: [hdfs]
+    volumes:
+      - dfs-data-2:/dfs
+      - ./spark:/jobs:ro
   spark:
     image: apache/spark:3.5.5-python3
+    hostname: spark
     user: root
-    entrypoint: ["sleep","infinity"]
+    entrypoint: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master", "--host", "spark"]
+    ports: ["127.0.0.1:18080:8080"]
     volumes:
       - ./spark:/jobs:ro
       - ./data/run:/out
@@ -57,10 +95,20 @@ services:
       - ./data/deps:/deps:ro
     environment:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-      SPARK_LOCAL_IP: 127.0.0.1
+      SPARK_DAEMON_MEMORY: 256m
       PYTHONPATH: /deps
       HADOOP_USER_NAME: root
+  spark-worker-1:
+    <<: *spark-worker
+    hostname: spark-worker-1
+    command: ["--host", "spark-worker-1", "spark://spark:7077"]
+  spark-worker-2:
+    <<: *spark-worker
+    hostname: spark-worker-2
+    command: ["--host", "spark-worker-2", "spark://spark:7077"]
 volumes:
   mysql-data:
   kafka-data:
   dfs:
+  dfs-data-1:
+  dfs-data-2:

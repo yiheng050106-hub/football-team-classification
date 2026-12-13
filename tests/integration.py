@@ -7,6 +7,7 @@ from backend.app import auxiliary,models,batch,windows
 from backend.db import connect
 from crawler.auxiliary import HTML,SNAPSHOT,parse_catalog
 from producer.replay import aggregate,events
+from scripts.wait_stack import topology
 
 def verify():
     root=Path('data/run')
@@ -29,7 +30,7 @@ def verify():
         c.execute('SELECT COUNT(*) AS n FROM ingestion')
         files=c.fetchone()['n']
         assert files>=16
-    summary=dict(files=files,spark_rows=len(features),auxiliary_records=len(catalog['rows']),
+    summary=dict(topology=topology(),files=files,spark_rows=len(features),auxiliary_records=len(catalog['rows']),
         windows=len(windows()['rows']),
         replay_events=sum(w['observations'] for w in windows()['rows']),
         low_confidence=sum(w['uncertain'] for w in windows()['rows']))

@@ -20,6 +20,12 @@ PitchLab 是独立运行的足球视频分析实训项目。它把球员上半�
 
 辅助目录的规模是发布方给出的全集统计。模型训练和三个数据划分使用本地裁剪样本。 [TeamTrack 官方项目页](https://atomscott.github.io/TeamTrack/)
 
+## 一主两从部署
+
+所有节点运行在同一台 Windows 主机的 Docker Desktop 中。HDFS 由 1 个 NameNode 和 2 个 DataNode 组成，两个 DataNode 各有独立数据卷，新文件默认存放 2 份副本。Spark 由 1 个 Master 和 2 个 Worker 组成，批处理和历史回放流任务提交到该集群。
+
+查看 [HDFS 节点页面](http://127.0.0.1:19870/dfshealth.html#tab-datanode) 和 [Spark Master 页面](http://127.0.0.1:18080/)。验收命令见 [部署与答辩手册](docs/部署与答辩.md)。
+
 ## 本次实验
 
 选用 [Kaggle TeamTrack](https://www.kaggle.com/datasets/atomscott/teamtrack) 足球侧视子集中的 8 个片段。共 13,164 张有效上半身图，训练 6,575 张、验证 3,290 张、测试 3,299 张。使用官方目录内的不同片段，保留门将。
