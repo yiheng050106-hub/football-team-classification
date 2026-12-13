@@ -10,13 +10,13 @@ createApp({
  names:{original:'原配色 HSV 投票',hsv:'本场 HSV 规则',logistic:'HSV + 逻辑回归',mobile:'MobileNetV3-Small',augmented:'MobileNetV3 + 增强',spatial:'增强 + 空间加权'},
  scenes:{all:'全部测试图',small:'远景小目标',overlap:'球员框重叠',side:'侧身抽查',dim:'模拟暗光',bright:'模拟强光',occlusion:'模拟遮挡'},
  notes:{all:'同场不同片段测试，原配色投票只用作迁移参照。',small:'原始球员框高度低于 40 像素。',overlap:'其他框覆盖本框至少 15%，仅作遮挡代理。',side:'人工目检选出的 32 个疑似侧身样本，仅作抽查。',dim:'亮度乘以 0.55。',bright:'亮度乘以 1.45 再加 12。',occlusion:'用灰色覆盖左侧约三分之一。'},
- ready:false,error:'',overlay:'team',visible:0,scene:'all',caseType:'miss',preview:'',prediction:null,status:'',quality:{},metrics:{},cases:{},tracks:{},windows:{},batch:{}}),
+ ready:false,error:'',overlay:'team',visible:0,scene:'all',caseType:'miss',preview:'',prediction:null,status:'',quality:{},metrics:{},cases:{},tracks:{},windows:{},batch:{},auxiliary:{rows:[]}}),
  computed:{
  stats(){let q=this.quality,m=this.metrics.models;return [['有效样本',q.total.toLocaleString(),q.clips+' 个片段'],['测试图像',q.split.test.toLocaleString(),'2 个独立片段'],['改进模型准确率',this.pct(m.spatial.accuracy),'Macro-F1  '+m.spatial.macro_f1.toFixed(4)],['较本场 HSV 提升','+'+((m.spatial.accuracy-m.hsv.accuracy)*100).toFixed(2),'个百分点']]},
  groups(){const a={};for(const r of this.windows.rows){let k=r.source+r.start_sec;let g=a[k]??={clip:r.source.split('_').at(-2),t:r.start_sec,a:0,b:0,low:0};g[r.team?'b':'a']+=r.observations;g.low+=r.uncertain}return Object.values(a)}
  },
  async mounted(){
- try{[this.quality,this.metrics,this.tracks,this.cases,this.windows,this.batch]=await Promise.all(['overview','models','tracks','cases','windows','batch'].map(get));this.ready=true;await nextTick();this.draw()
+ try{[this.quality,this.metrics,this.tracks,this.cases,this.windows,this.batch,this.auxiliary]=await Promise.all(['overview','models','tracks','cases','windows','batch','auxiliary'].map(get));this.ready=true;await nextTick();this.draw()
  window.addEventListener('resize',()=>Object.values(plots).forEach(x=>x.resize()))
  }catch(e){this.error=e.message}},
  methods:{
@@ -24,7 +24,7 @@ createApp({
  score(k){let m=this.metrics.models[k];return this.scene==='all'?m:m.slices[this.scene]},
  count(k,t){return this.batch.rows.find(x=>x.team===t&&x.split===k)?.n||0},
  async change(t){this.tab=t;if(t)this.$refs.video.pause();await nextTick();this.charts()},
- async refresh(){[this.windows,this.batch]=await Promise.all(['windows','batch'].map(get));this.charts()},
+ async refresh(){[this.windows,this.batch,this.auxiliary]=await Promise.all(['windows','batch','auxiliary'].map(get));this.charts()},
  charts(){if(!this.tab)return;const key=this.tab===1?'compare':'windowChart';const chart=plots[key]??=echarts.init(this.$refs[key]);chart.resize()
  const compare=key==='compare',rows=this.groups
  const x=compare?Object.values(this.names):rows.map(g=>g.clip+'s / '+g.t+'s')

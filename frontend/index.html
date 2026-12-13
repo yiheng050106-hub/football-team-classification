@@ -29,10 +29,17 @@
 <div class="grid lower"><article class="panel"><div class="row"><h2>样本复核</h2><select v-model="caseType"><option value="miss">改进模型误判</option><option value="corrected">改进模型纠正</option><option value="crowded">球员框重叠</option></select></div>
 <div class="gallery"><div v-for="c in cases[caseType]"><img :src="'/api/crop/'+c.id" alt="球员上半身"><span>真值 {{team(c.truth)}}</span><b>预测 {{team(c.pred)}}</b></div></div></article>
 <article class="panel"><h2>改进模型混淆矩阵</h2><p>行表示真值，列表示预测。</p><div class="matrix"><template v-for="(r,i) in score('spatial').cm"><div v-for="(v,j) in r" :class="{right:i===j}">{{team(i)}} → {{team(j)}}<strong>{{v}}</strong></div></template></div></article></div></section>
-<section v-show="tab===2"><div class="grid"><article class="panel"><div class="row"><h2>历史分类事件</h2><button class="plain" @click="refresh">刷新统计 ↻</button></div>
+<section v-show="tab===2"><div class="grid"><article class="panel"><div class="row"><h2>实时流 · 历史分类事件回放</h2><button class="plain" @click="refresh">刷新统计 ↻</button></div>
 <p>{{windows.source}} · 每根柱表示 10 秒内的分类观测数，同一球员会多次出现。</p><div class="chart" ref="windowChart"></div>
 <div class="scroll"><table><thead><tr><th>片段起点</th><th>窗口</th><th>A 队</th><th>B 队</th><th>低置信占比</th></tr></thead><tbody><tr v-for="v in groups"><td>{{v.clip}} s</td><td>{{v.t}}–{{v.t+10}} s</td><td>{{v.a}}</td><td>{{v.b}}</td><td>{{pct(v.low/(v.a+v.b))}}</td></tr></tbody></table></div></article>
-<article class="panel"><h2>批处理结果</h2><p>{{batch.source}}</p><div class="split" v-for="(n,k) in {train:'训练集',val:'验证集',test:'测试集'}"><b>{{n}}　{{quality.split[k].toLocaleString()}}</b><div class="line"><div :style="{width:100*count(k,0)/quality.split[k]+'%'}"></div></div><p>A 队 {{count(k,0)}}　·　B 队 {{count(k,1)}}</p></div>
-<p>每 10 帧抽取一次，排除 {{quality.invalid}} 个不合格目标框。以片段、帧号、球队和球员编号确定一条观测，再按图像哈希去重。</p></article></div></section>
+<article class="panel"><h2>历史数据集 · 批处理结果</h2><p>{{batch.source}}</p><div class="split" v-for="(n,k) in {train:'训练集',val:'验证集',test:'测试集'}"><b>{{n}}　{{quality.split[k].toLocaleString()}}</b><div class="line"><div :style="{width:100*count(k,0)/quality.split[k]+'%'}"></div></div><p>A 队 {{count(k,0)}}　·　B 队 {{count(k,1)}}</p></div>
+<p>每 10 帧抽取一次，排除 {{quality.invalid}} 个不合格目标框。以片段、帧号、球队和球员编号确定一条观测，再按图像哈希去重。</p></article></div>
+<article id="auxiliary-catalog" class="panel lower"><h2>爬虫辅助数据 · TeamTrack 采集目录</h2>
+<p v-if="auxiliary.rows.length">读取自 {{auxiliary.source}} · 采集时间 {{new Date(auxiliary.fetched_at).toLocaleString()}} · <a :href="auxiliary.url" target="_blank" rel="noopener">查看官方项目页 ↗</a></p>
+<p v-else>暂无辅助数据。</p>
+<div v-if="auxiliary.rows.length" class="scroll"><table><thead><tr><th>运动</th><th>相机类型</th><th>设备</th><th>分辨率</th><th>源视频分钟数</th><th>源标注框数</th></tr></thead>
+<tbody><tr v-for="r in auxiliary.rows" :key="r.sport+r.camera" :class="{best:r.sport==='Soccer'&&r.camera==='Fisheye'}"><td>{{r.sport}}</td><td>{{r.camera}}</td><td>{{r.device}}</td><td>{{r.resolution}}</td><td>{{r.minutes}}</td><td>{{r.boxes.toLocaleString()}}</td></tr></tbody></table></div>
+<p>高亮行对应本项目选用的足球侧视子集。表中的时长和标注框数来自 TeamTrack 官方目录，本地裁剪样本数见批处理结果。</p>
+</article></section>
 <footer>PitchLab　/　足球球队分类实验室　 ·　历史视频回放　 ·　仅限本机</footer></main><div class="wrap loading" v-else>{{error||'正在读取实验结果…'}}</div>
 </div><script src="/assets/vue.js"></script><script src="/assets/charts.js"></script><script src="/assets/app.js"></script></body></html>

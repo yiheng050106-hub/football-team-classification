@@ -14,6 +14,9 @@ if (!$ReuseData) {
     Invoke-Step $py @("crawler/prepare.py","--pilot")
     Invoke-Step $py @("crawler/prepare.py")
 }
+if (!$ReuseData -or !(Test-Path "data/run/auxiliary.json") -or !(Test-Path "data/raw/teamtrack-project.html")) {
+    Invoke-Step $py @("-m","crawler.auxiliary")
+}
 $index = "data/run/local.parquet"
 if (!$LocalOnly) {
     Invoke-Step $py @("scripts/dependencies.py")

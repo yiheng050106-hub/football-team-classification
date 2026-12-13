@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 import pymysql
 from backend.db import connect
+from crawler.auxiliary import SOURCE, SNAPSHOT
 
 RUN=Path('data/run')
 WEB=Path('frontend')
@@ -79,6 +80,20 @@ def batch():
 @app.get('/api/tracks')
 def tracks():
     return FileResponse(RUN/'tracks.json')
+
+@app.get('/api/auxiliary')
+def auxiliary():
+    try:
+        with connect() as db, db.cursor() as cur:
+            cur.execute('SELECT snapshot FROM auxiliary_catalog WHERE url=%s',(SOURCE,))
+            record=cur.fetchone()
+            if record:
+                return dict(source='MySQL',**json.loads(record['snapshot']))
+    except (KeyError,pymysql.MySQLError):
+        pass
+    if SNAPSHOT.is_file():
+        return dict(source='本地采集文件',**read('auxiliary'))
+    return dict(source='尚未采集',url=SOURCE,rows=[])
 
 @app.get('/api/replay.mp4')
 def video():

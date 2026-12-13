@@ -23,7 +23,14 @@ const {chromium}=require("playwright");
  await page.getByText('数据回放',{exact:true}).click()
  await page.getByText('刷新统计',{exact:false}).click()
  await page.waitForTimeout(700)
- console.log(await page.locator('tbody:visible tr').count())
+ await page.locator('#auxiliary-catalog tbody tr.best').waitFor()
+ const auxiliary = await page.request.get(new URL('/api/auxiliary', page.url()).href)
+ const catalog = await auxiliary.json()
+ const displayedRows = await page.locator('#auxiliary-catalog tbody tr').count()
+ if(catalog.source !== 'MySQL' || displayedRows !== catalog.rows.length) {
+   throw Error('The web page is missing the MySQL auxiliary catalog.')
+ }
+ console.log('Auxiliary catalog rows:', displayedRows)
  await page.screenshot({path:'data/run/windows.png',fullPage:true})
  await page.setViewportSize({width:390,height:844})
  for(const button of await page.locator('nav button').all()){
